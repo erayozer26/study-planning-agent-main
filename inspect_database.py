@@ -15,6 +15,12 @@ if __name__ == "__main__":  # Execute the following inspection code only when th
     request = connection.execute("SELECT request_id, status FROM planning_requests ORDER BY request_id DESC LIMIT 1").fetchone()  # Read the most recently created persistent planning request.
     if request:  # Check whether at least one planning request exists.
         print(f"LATEST REQUEST -> id={request[0]} state={request[1]}")  # Display the request identifier and persisted task state.
+        events = connection.execute(
+            "SELECT message FROM memory_events WHERE request_id = ? ORDER BY memory_event_id",
+            (request[0],),
+        )
+        for (message,) in events:
+            print(f"MEMORY -> request={request[0]} {message}")
     plan = connection.execute("SELECT study_plans.plan_id, students.name FROM study_plans JOIN students ON students.student_id = study_plans.student_id ORDER BY study_plans.plan_id DESC LIMIT 1").fetchone()  # Join normalized plan and student tables to inspect the latest plan owner.
     if plan:  # Check whether at least one study plan exists.
         print(f"LATEST PLAN -> id={plan[0]} student={plan[1]}")  # Display the generated plan identifier and student name from the relational join.
