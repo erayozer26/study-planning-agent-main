@@ -27,12 +27,14 @@ def read_provider_name():  # Define a small configuration helper so provider sel
         if argument.startswith(prefix):  # Check whether this argument contains calendar-provider configuration.
             return argument[len(prefix):]  # Return only the provider name after removing the configuration prefix.
     return "fake"  # Use the deterministic fake provider when the caller does not select another provider explicitly.
-def build_demo_input():  # Define deterministic domain input that can be compared with the Week 6 relational model.
+def build_demo_input(overbooked=False):  # Define deterministic domain input that can be compared with the Week 6 relational model.
     student = Student(student_id=1, name="Alex Student")  # Create the same example student used throughout the semester project.
     assignments = [  # Create the small deterministic assignment collection used by the laboratory.
         Assignment(assignment_id=111, title="Agent Design Patterns", deadline=date(2026, 11, 17), estimated_hours=3.0, priority=1),  # Create a longer Week 10 assignment that exercises the two-hour cap.
         Assignment(assignment_id=112, title="Multi-Agent Coordination", deadline=date(2026, 11, 19), estimated_hours=1.5, priority=2),  # Create a shorter Week 10 assignment whose hours are preserved.
     ]  # Finish the deterministic assignment list.
+    if overbooked:
+        assignments.append(Assignment(113, "Safe Scheduling", date(2026, 11, 20), 1.0, 3))
     return student, assignments  # Return both deterministic input values to the composition root.
 def print_plan(plan):  # Define a presentation helper that displays generated plan items.
     for item in plan.items:  # Iterate through every PlanItem returned by the application layer.
@@ -43,7 +45,7 @@ if __name__ == "__main__":  # Execute the following composition-root code only w
         reset_database()  # Remove any earlier runtime database so generated identifiers start predictably.
     initialize_database(DATABASE_FILE)  # Create all normalized relational tables if they do not already exist.
     print(f"DATABASE -> schema ready at {DATABASE_FILE}")  # Confirm that the relational schema is ready before application work begins.
-    student, assignments = build_demo_input()  # Build the deterministic student and assignment objects.
+    student, assignments = build_demo_input(overbooked="--overbooked" in sys.argv)  # Build the deterministic student and assignment objects.
     no_assignments = "--no-assignments" in sys.argv  # Detect the scenario where the user supplies no assignments.
     calendar_fails = "--calendar-fail" in sys.argv  # Detect the scenario where the external calendar tool fails.
     selected_assignments = [] if no_assignments else assignments  # Select the appropriate assignment list for the requested scenario.
@@ -62,5 +64,11 @@ if __name__ == "__main__":  # Execute the following composition-root code only w
     planning_agent = PlanningAgent(orchestrator)
     reflection_agent = ReflectionAgent(policy)
     coordinator = AgentCoordinator(planning_agent, reflection_agent, memory)
-    plan = coordinator.run(student, selected_assignments)
-    print_plan(plan)
+    result = coordinator.run_reviewed(student, selected_assignments)
+    if result.approved_plan is not None:
+        print("RESULT -> APPROVED")
+        print_plan(result.approved_plan)
+    elif result.review is not None:
+        print("RESULT -> NOT APPROVED: " + "; ".join(result.review.issues))
+    else:
+        print(f"RESULT -> NO APPROVED PLAN ({result.generation_state.value})")

@@ -65,6 +65,11 @@ study-planning-agent/
 |   |   |-- README.md
 |   |   |-- solid-review.md
 |   |   `-- traceability.md
+|   |-- mini-project/
+|   |   |-- design.md
+|   |   |-- requirements.md
+|   |   |-- sequence.md
+|   |   `-- testing-and-evaluation.md
 |   |-- models/
 |   |   |-- class-diagram.md
 |   |   |-- database-diagram.md
@@ -89,7 +94,7 @@ study-planning-agent/
 |   |   |-- tdd-cycle.md
 |   |   `-- test-strategy.md
 |   |-- requirements.md
-|   |-- stakeholdres.md
+|   |-- stakeholders.md
 |   |-- use-cases.md
 |   `-- user-stories.md
 |-- domain/
@@ -112,6 +117,7 @@ study-planning-agent/
 |   |-- test_calendar_integration.py
 |   |-- test_planning_policy.py
 |   |-- test_reflection_agent.py
+|   |-- test_safe_scheduling.py
 |   `-- test_system_planning.py
 |-- .gitignore
 |-- __init__.py
@@ -191,6 +197,18 @@ boundary, SQLite persistence and PlanningPolicy. Reflection only runs after
 - Documentation: `docs/agent-integration/README.md`.
 - Verification: `python -m unittest discover -s tests -v` (13 passing tests).
 - Runtime: `python run.py --reset-db` and `python inspect_database.py`.
+
+## One-week Safe Scheduling Mini-Project
+
+The coordinated CLI saves and displays schedules only after reflection accepts them. The overbooked demo sends three assignments to a fake calendar with two unique slots. Reflection detects the repeated slot, the CLI reports `NOT APPROVED`, and SQLite records the reason on the planning request.
+
+```bash
+python3 run.py --reset-db --overbooked
+python3 inspect_database.py
+python3 -m unittest discover -s tests -v
+```
+
+Inspect the database before another `--reset-db` run replaces the trace. See the [requirements and traceability](docs/mini-project/requirements.md), [design decision](docs/mini-project/design.md), [rejection sequence](docs/mini-project/sequence.md), and [testing and evaluation](docs/mini-project/testing-and-evaluation.md).
 
 ## Current Project Status
 

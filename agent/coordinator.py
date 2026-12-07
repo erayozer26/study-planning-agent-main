@@ -1,33 +1,60 @@
-from agent.states import AgentState  # Reuse the established request-state vocabulary.
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from agent.reflection_agent import ReflectionResult
+from agent.states import AgentState
+from domain.models import StudyPlan
 
 
-class AgentCoordinator:  # Control planning first, followed by conditional reflection.
-    def __init__(self, planning_agent, reflection_agent, memory):  # Inject role and memory dependencies.
-        self.planning_agent = planning_agent  # Specialist responsible for generating a plan.
-        self.reflection_agent = reflection_agent  # Specialist responsible for reviewing that plan.
-        self.memory = memory  # Persist coordination outcomes through the existing memory port.
+@dataclass(frozen=True)
+class CoordinationResult:
+    generation_state: AgentState
+    review: ReflectionResult | None = None
+    approved_plan: StudyPlan | None = None
 
-    def run(self, student, assignments):  # Execute one deterministic multi-agent workflow.
-        print("COORDINATOR -> planning phase started")  # Mark the planning phase in the trace.
-        plan = self.planning_agent.execute(student, assignments)  # Ask for a candidate result.
-        state = self.planning_agent.orchestrator.state  # Read the actual terminal workflow state.
-        if state != AgentState.COMPLETED:  # Never approve missing-input or failed requests.
-            print(f"COORDINATOR -> reflection skipped because planning state is {state.value}")  # Explain.
-            self.memory.append(f"Coordination stopped before reflection: {state.value}")  # Save evidence.
-            return plan  # Preserve the original controlled result.
-        print("COORDINATOR -> reflection phase started")  # Mark the second specialist phase.
-        reflection = self.reflection_agent.review(assignments, plan)  # Inspect the candidate plan.
-        for check in reflection.checks:  # Surface every successful check.
-            print(f"REFLECTION CHECK -> {check}")  # Print check evidence.
-        for issue in reflection.issues:  # Surface each discovered issue.
-            print(f"REFLECTION ISSUE -> {issue}")  # Print rejection evidence.
-        if reflection.accepted:  # Accept a candidate with no issues.
-            print("REFLECTION -> ACCEPTED")  # Make the decision visible.
-            self.memory.append("Reflection accepted the generated study plan")  # Persist acceptance.
-        else:  # Preserve a rejected candidate as a visible, non-approved result.
-            print("REFLECTION -> REJECTED")  # Make rejection visible to the caller.
-            self.memory.append(  # Save all rejection reasons for later inspection.
-                "Reflection rejected the generated study plan: " + "; ".join(reflection.issues)
-            )  # Complete the persistent rejection event.
-        print("COORDINATOR -> completed")  # Mark the end of coordination.
-        return plan  # Keep the existing StudyPlan return contract; inspect the verdict separately.
+
+class AgentCoordinator:
+    def __init__(self, planning_agent, reflection_agent, memory):
+        self.planning_agent = planning_agent
+        self.reflection_agent = reflection_agent
+        self.memory = memory
+
+    def run(self, student, assignments):
+        """Return a study plan to callers of the Week 11 interface."""
+        result = self.run_reviewed(student, assignments)
+        return result.approved_plan or StudyPlan(student=student)
+
+    def run_reviewed(self, student, assignments):
+        print("COORDINATOR -> planning phase started")
+        generation = self.planning_agent.generate_candidate(student, assignments)
+        state = generation.state
+        if state != AgentState.COMPLETED:
+            print(f"COORDINATOR -> reflection skipped because planning state is {state.value}")
+            self.memory.append(
+                f"Coordination stopped before reflection: {state.value}",
+                request_id=generation.request_id,
+            )
+            return CoordinationResult(state)
+
+        print("COORDINATOR -> reflection phase started")
+        reflection = self.reflection_agent.review(assignments, generation.candidate)
+        for check in reflection.checks:
+            print(f"REFLECTION CHECK -> {check}")
+        for issue in reflection.issues:
+            print(f"REFLECTION ISSUE -> {issue}")
+
+        if not reflection.accepted:
+            self.memory.append(
+                "Reflection rejected the generated study plan: " + "; ".join(reflection.issues),
+                request_id=generation.request_id,
+            )
+            print("REFLECTION -> REJECTED")
+            return CoordinationResult(state, review=reflection)
+
+        self.planning_agent.save_approved_plan(generation)
+        self.memory.append(
+            "Reflection accepted the generated study plan", request_id=generation.request_id
+        )
+        print("REFLECTION -> ACCEPTED")
+        return CoordinationResult(state, review=reflection, approved_plan=generation.candidate)

@@ -7,3 +7,12 @@ class PlanningAgent:  # Represent the specialist that starts a study-planning go
         plan = self.orchestrator.generate_plan(student, assignments)  # Reuse Week 10 behavior.
         print(f"PLANNING AGENT -> returned {len(plan.items)} plan items")  # Report the result size.
         return plan  # Let the coordinator decide whether reflection may run.
+
+    def generate_candidate(self, student, assignments):
+        print(f"PLANNING AGENT -> goal received for {student.name}")
+        generation = self.orchestrator.generate_candidate(student, assignments)
+        print(f"PLANNING AGENT -> generated {len(generation.candidate.items)} candidate items")
+        return generation
+
+    def save_approved_plan(self, generation):
+        self.orchestrator.save_plan(generation.candidate, generation.request_id)
