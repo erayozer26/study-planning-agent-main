@@ -21,4 +21,4 @@ New tests are in [test_safe_scheduling.py](../../tests/test_safe_scheduling.py).
 
 - A study session occupies one of the distinct slots supplied by the existing fake calendar. Reflection checks repeated slot labels under this slot model.
 - `Completed` describes candidate generation. Reflection supplies the review verdict, and only an accepted candidate becomes the coordinated result's approved plan.
-- On rejection, the student can supply different availability in a future run. This version performs no automatic repair.
+- The command-line demo uses fixed calendar availability. After a conflict, a retry needs enough distinct slots from the calendar provider. The agent performs no automatic repair.
